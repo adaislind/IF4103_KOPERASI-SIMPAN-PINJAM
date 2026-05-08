@@ -3,12 +3,12 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
-use Auth;
-
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Validator;
+use App\Anggota;
+use App\Akun;
 
 class anggotaController extends Controller
 {
@@ -19,10 +19,11 @@ class anggotaController extends Controller
            return redirect('/')->with('alert','Silahkan Login terlebih dahulu');
         }else
         {
+            $akun = Session::get('account');
             $data = DB::table('akun')
             ->Join('transaksi', 'akun.idAnggota', '=', 'transaksi.idAnggota')
-            ->where('akun.idAnggota',Session::get('account')->idAnggota)
-            ->orWhere('transaksi.idTujuan',Session::get('account')->idAnggota)
+            ->where('akun.idAnggota', $akun->idAnggota)
+            ->orWhere('transaksi.idTujuan', $akun->idAnggota)
             ->select('*')
             ->orderBy('transaksi.noTransaksi','desc')
             ->paginate(10);
@@ -34,10 +35,10 @@ class anggotaController extends Controller
     public function create(Request $data)
     {
         $validator = Validator::make($data->all(),[
-            'nik' => 'required|numeric|digits:16|unique:anggota',
+            'nik' => 'required|numeric|digits:16|unique:anggota,nik',
             'namaLengkap' => 'required',
             'alamat' => 'required',
-            'username' => 'required|alpha_num|unique:akun|min:4|max:10',
+            'username' => 'required|alpha_num|unique:akun,username|min:4|max:10',
             'psw' => 'required|alpha_num|min:4|max:10',
             'tempat' => 'required'
         ]);
@@ -61,10 +62,11 @@ class anggotaController extends Controller
         $akun =[
             'nik' => $data->nik,
             'username' => $data->username,
-            'password' => Hash::make($data->psw)
+            'password' => Hash::make($data->psw),
+            'debit' => 50000
         ];
-        \App\anggota::create($anggota);
-        \App\akun::create($akun);
+        Anggota::create($anggota);
+        Akun::create($akun);
         return redirect('/')->with('regis','Registerasi telah berhasil');
     }
     

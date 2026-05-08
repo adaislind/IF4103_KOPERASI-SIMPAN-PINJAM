@@ -3,19 +3,18 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
-use Auth;
-
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Validator;
+use App\Transaksi;
+use App\Akun;
 
 class transaksiController extends Controller
 {
     public function simpan(Request $data)
     {
         $validator = Validator::make($data->all(),[
-            
             'jumlahUang' => 'required|numeric|gt:0'
         ]);
         if($validator ->fails())
@@ -25,27 +24,27 @@ class transaksiController extends Controller
                 ->withInput();
         }
         $akun = Session::get('account');
-        $noTransaksi = DB::table('transaksi')->count()+1;
+        $noTransaksi = 'T' . str_pad(DB::table('transaksi')->count()+1, 6, '0', STR_PAD_LEFT);
         $transaksi=[
-           'noTransaksi' => "T0".$noTransaksi,
+           'noTransaksi' => $noTransaksi,
            'jumlahUang' => $data->jumlahUang,
            'jenisTransaksi' => "Simpanan",
            'mediaPembayaran' => $data->pembayaran,
            'idAnggota' => $akun->idAnggota
         ];
-       \App\transaksi::create($transaksi);
+       Transaksi::create($transaksi);
 
-        \App\akun::where('idAnggota', $akun->idAnggota)
+        Akun::where('idAnggota', $akun->idAnggota)
           ->update(['debit' => $akun->debit+$data->jumlahUang]);
-        $hasilupdate = \App\akun::where('idAnggota', $akun->idAnggota)->first();
+        $hasilupdate = Akun::where('idAnggota', $akun->idAnggota)->first();
         Session::put('account', $hasilupdate);
         return redirect()->action('transaksiController@detailx',['noTransaksi'=>$transaksi['noTransaksi']]);
         
     }
+    
     public function pinjam(Request $data)
     {
         $validator = Validator::make($data->all(),[
-            
             'jumlahUang' => 'required|numeric|gt:0'
         ]);
         if($validator ->fails())
@@ -55,44 +54,38 @@ class transaksiController extends Controller
                 ->withInput();
         }
         $akun = Session::get('account');
-        $noTransaksi = DB::table('transaksi')->count()+1;
-        
+        $noTransaksi = 'T' . str_pad(DB::table('transaksi')->count()+1, 6, '0', STR_PAD_LEFT);
         
         $transaksi=[
-           'noTransaksi' => "T0".$noTransaksi,
+           'noTransaksi' => $noTransaksi,
            'jumlahUang' => $data->jumlahUang,
            'jenisTransaksi' => "Pinjaman",
            'mediaPembayaran' => $data->pembayaran,
            'idAnggota' => $akun->idAnggota
         ];
-        \App\transaksi::create($transaksi);
+        Transaksi::create($transaksi);
 
-        \App\akun::where('idAnggota', $akun->idAnggota)
-          ->update(['kredit' => $data->jumlahUang]);
-        $hasilupdate = \App\akun::where('idAnggota', $akun->idAnggota)->first();
+        // Update kredit - ADD to existing credit, not replace
+        Akun::where('idAnggota', $akun->idAnggota)
+          ->update(['kredit' => DB::raw('kredit + '.$data->jumlahUang)]);
+        $hasilupdate = Akun::where('idAnggota', $akun->idAnggota)->first();
         Session::put('account', $hasilupdate);
         return redirect()->action('transaksiController@detailx',['noTransaksi'=>$transaksi['noTransaksi']]);
     }
+    
     public function transfer(Request $data)
     {
         $akun = Session::get('account');
-        $noTransaksi = DB::table('transaksi')->count()+1;
-        $transaksi=[
-           'noTransaksi' => "T0".$noTransaksi,
-           'jumlahUang' => $data->jumlahUang,
-           'jenisTransaksi' => "Transfer",
-           'idAnggota' => $akun->idAnggota,
-           'idTujuan' =>$data->tujuan
-        ];
-        $akun_tujuan = \App\akun::where('idAnggota',$data->tujuan)->first();
+        
+        $akun_tujuan = Akun::where('idAnggota',$data->tujuan)->first();
         if(!isset($akun_tujuan)){
             return redirect('/home/transferan')->with('akun1','NO AKUN TIDAK DITEMUKAN');
         }
         if($akun_tujuan->idAnggota == $akun->idAnggota){
             return redirect('/home/transferan')->with('akun1','TIDAK BOLEH TRANSFER KE AKUN SENDIRI');
         }
+        
         $validator = Validator::make($data->all(),[
-            
             'jumlahUang' => 'required|numeric|gt:0|lte:'.$akun->debit
         ]);
         if($validator ->fails())
@@ -101,33 +94,33 @@ class transaksiController extends Controller
                 ->withErrors($validator)
                 ->withInput();
         }
-        \App\transaksi::create($transaksi);
+        
+        $noTransaksi = 'T' . str_pad(DB::table('transaksi')->count()+1, 6, '0', STR_PAD_LEFT);
+        $transaksi=[
+           'noTransaksi' => $noTransaksi,
+           'jumlahUang' => $data->jumlahUang,
+           'jenisTransaksi' => "Transfer",
+           'idAnggota' => $akun->idAnggota,
+           'idTujuan' =>$data->tujuan
+        ];
+        
+        Transaksi::create($transaksi);
 
-        \App\akun::where('idAnggota', $akun->idAnggota)
+        Akun::where('idAnggota', $akun->idAnggota)
           ->update(['debit' => $akun->debit - $data->jumlahUang]);
-        $hasilupdate = \App\akun::where('idAnggota', $akun->idAnggota)->first();
+        $hasilupdate = Akun::where('idAnggota', $akun->idAnggota)->first();
         Session::put('account', $hasilupdate);
         
-        
-        \App\akun::where('idAnggota',$data->tujuan)
+        Akun::where('idAnggota',$data->tujuan)
             ->update(['debit' => $akun_tujuan->debit + $data->jumlahUang]);
         return redirect()->action('transaksiController@detailx',['noTransaksi'=>$transaksi['noTransaksi']]);
     }
     
     public function tarik(Request $data)
     {
-        
         $akun = Session::get('account');
-        $noTransaksi = DB::table('transaksi')->count()+1;
-        $transaksi=[
-           'noTransaksi' => "T0".$noTransaksi,
-           'jumlahUang' => $data->jumlahUang,
-           'jenisTransaksi' => "Penarikan",
-           'mediaPembayaran' => $data->pembayaran,
-           'idAnggota' => $akun->idAnggota
-        ];
+        
         $validator = Validator::make($data->all(),[
-            
             'jumlahUang' => 'required|numeric|gt:0|lte:'.$akun->debit
         ]);
         if($validator ->fails())
@@ -136,10 +129,20 @@ class transaksiController extends Controller
                 ->withErrors($validator)
                 ->withInput();
         }
-        \App\transaksi::create($transaksi);
-        \App\akun::where('idAnggota', $akun->idAnggota)
+        
+        $noTransaksi = 'T' . str_pad(DB::table('transaksi')->count()+1, 6, '0', STR_PAD_LEFT);
+        $transaksi=[
+           'noTransaksi' => $noTransaksi,
+           'jumlahUang' => $data->jumlahUang,
+           'jenisTransaksi' => "Penarikan",
+           'mediaPembayaran' => $data->pembayaran,
+           'idAnggota' => $akun->idAnggota
+        ];
+        
+        Transaksi::create($transaksi);
+        Akun::where('idAnggota', $akun->idAnggota)
           ->update(['debit' => $akun->debit-$data->jumlahUang]);
-        $hasilupdate = \App\akun::where('idAnggota', $akun->idAnggota)->first();
+        $hasilupdate = Akun::where('idAnggota', $akun->idAnggota)->first();
         Session::put('account', $hasilupdate);
         return redirect()->action('transaksiController@detailx',['noTransaksi'=>$transaksi['noTransaksi']]);        
     }
@@ -147,16 +150,8 @@ class transaksiController extends Controller
     public function lunas(Request $data)
     {
         $akun = Session::get('account');
-        $noTransaksi = DB::table('transaksi')->count()+1;
-        $transaksi=[
-           'noTransaksi' => "T0".$noTransaksi,
-           'jumlahUang' => $data->jumlahUang,
-           'jenisTransaksi' => "Pelunasan",
-           'mediaPembayaran' => $data->pembayaran,
-           'idAnggota' => $akun->idAnggota
-        ];
+        
         $validator = Validator::make($data->all(),[
-            
             'jumlahUang' => 'required|numeric|gt:0|lte:'.$akun->kredit
         ]);
         if($validator ->fails())
@@ -165,26 +160,36 @@ class transaksiController extends Controller
                 ->withErrors($validator)
                 ->withInput();
         }
-       \App\transaksi::create($transaksi);
+        
+        $noTransaksi = 'T' . str_pad(DB::table('transaksi')->count()+1, 6, '0', STR_PAD_LEFT);
+        $transaksi=[
+           'noTransaksi' => $noTransaksi,
+           'jumlahUang' => $data->jumlahUang,
+           'jenisTransaksi' => "Pelunasan",
+           'mediaPembayaran' => $data->pembayaran,
+           'idAnggota' => $akun->idAnggota
+        ];
+       Transaksi::create($transaksi);
 
-        \App\akun::where('idAnggota', $akun->idAnggota)
-          ->update(['kredit' => $akun->kredit-$data->jumlahUang]
-                    
-        );
-        $hasilupdate = \App\akun::where('idAnggota', $akun->idAnggota)->first();
+        Akun::where('idAnggota', $akun->idAnggota)
+          ->update(['kredit' => $akun->kredit-$data->jumlahUang]);
+        $hasilupdate = Akun::where('idAnggota', $akun->idAnggota)->first();
         Session::put('account', $hasilupdate);
         return redirect()->action('transaksiController@detailx',['noTransaksi'=>$transaksi['noTransaksi']]);
     }
+    
     public function detail($noTransaksi)
     {
-        $data_transaksi = \App\Transaksi::where('noTransaksi','like',$noTransaksi)->first();
+        $data_transaksi = Transaksi::where('noTransaksi', $noTransaksi)->first();
         return view('detailTransaksi',['data'=>$data_transaksi]);
     }
+    
     public function detailx($noTransaksi)
     {
-        $data_transaksi = \App\Transaksi::where('noTransaksi','like',$noTransaksi)->first();
+        $data_transaksi = Transaksi::where('noTransaksi', $noTransaksi)->first();
         return view('detailTransaksi',['data'=>$data_transaksi])->with('detail','detail');
     }
+    
     public function simpanan()
     {
         if(!Session::get('login'))
@@ -195,6 +200,7 @@ class transaksiController extends Controller
             return view('simpan');
         }
     }
+    
     public function pinjaman()
     {
         if(!Session::get('login'))
@@ -203,7 +209,6 @@ class transaksiController extends Controller
         }else
         {
             return view('pinjam');
-            
         }
     }
     
@@ -225,7 +230,6 @@ class transaksiController extends Controller
         }else
         {
             return view('penarikan');
-    
         }   
     }
     
@@ -237,7 +241,6 @@ class transaksiController extends Controller
         }else
         {
             return view('pelunasan');
-    
         }
     }
 }

@@ -456,21 +456,32 @@ comment */
               <nav id="bawah" class="bawah navbar navbar-expand-sm nav2 justify-content-end" style="padding-right:100px">
                     <ul class="navbar-nav ha">
                         <li class="nav-item">
-                            
-                            
                             <a class="nav-link" href="{{ url('')}}{{$x}}">Home</a>
                         </li>
                         <li class="nav-item">
-                            
-                            
+                            <a class="nav-link" href="{{ route('dashboard.admin') }}">Dashboard</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ route('admin.loans.index') }}">Approval Pinjaman</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ route('reports.dashboard') }}">Laporan & Analytics</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ route('notifications.index') }}">
+                                <i class="fas fa-bell"></i> Notifikasi
+                                <span id="unread-badge" class="badge badge-danger" style="display:none;">0</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
                             <a class="nav-link" href="{{ url('transaksi')}}{{$x}}">Transaksi</a>
                         </li>
                         <li class="nav-item">
-                        <a class="nav-link" href="#us">About Us</a>
-                      </li>
-                      <li class="nav-item">
-                        <a class="nav-link" href="#kontak" style="">Contact Us</a>
-                      </li>
+                            <a class="nav-link" href="#us">About Us</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="#kontak">Contact Us</a>
+                        </li>
                     </ul>
                   </nav>
                 </header>
@@ -478,5 +489,26 @@ comment */
 	<!-- bagian konten blog -->
 	@yield('body')
  
+        <!-- Notification Badge Script -->
+        <script>
+        $(document).ready(function() {
+            function updateUnreadCount() {
+                $.get("{{ route("notifications.unread-count") }}", function(data) {
+                    var badge = $("#unread-badge");
+                    if (data.count > 0) {
+                        badge.text(data.count).show();
+                    } else {
+                        badge.hide();
+                    }
+                });
+            }
+            
+            // Update on page load
+            updateUnreadCount();
+            
+            // Update every 30 seconds
+            setInterval(updateUnreadCount, 30000);
+        });
+        </script>
  
     @extends('footer')

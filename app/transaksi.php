@@ -4,14 +4,21 @@ namespace App;
 
 use Illuminate\Database\Eloquent\Model;
 
-class transaksi extends Model
+class Transaksi extends Model
 {
-    private $debit=50000;
     protected $table = 'transaksi';
-    protected $fillable = ['noTransaksi',  'jumlahUang', 'jenisTransaksi','mediaPembayaran', 'idAnggota','idTujuan'];
+    protected $primaryKey = 'noTransaksi';
+    protected $fillable = ['noTransaksi', 'jumlahUang', 'jenisTransaksi', 'mediaPembayaran', 'idAnggota', 'idTujuan'];
     public $timestamps = false;
+    public $incrementing = false;
 
-    public function simpan($uang){
-        return $this->debit + $uang;
+    public function anggotaAsal()
+    {
+        return $this->belongsTo('App\Akun', 'idAnggota', 'idAnggota');
+    }
+
+    public function anggotaTujuan()
+    {
+        return $this->belongsTo('App\Akun', 'idTujuan', 'idAnggota');
     }
 }
